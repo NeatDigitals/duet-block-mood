@@ -1,0 +1,374 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mood</title>
+<style>
+:root{color-scheme:dark;
+  /* diverging mood scale: red arm ← neutral gray → blue arm (validated on dark surface) */
+  --m1:#e66767;--m2:#b94b4a;--m3:#4d4c48;--m4:#2f6fc4;--m5:#7eb1ee;
+  /* categorical series: mood, energy */
+  --s1:#3987e5;--s2:#d95926;
+  --empty:color-mix(in srgb,var(--raised,#232326) 70%,transparent)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg,#0f0f10);color:var(--text,#ececec);font:14px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;padding:20px 18px 36px}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel,#18181a);border:1px solid var(--line,#2a2a2d);border-radius:18px;padding:20px}
+h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em}
+h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted,#888);margin:0 0 12px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h3 em{font-style:normal;text-transform:none;letter-spacing:0;color:var(--text-2,#bbb);font-weight:400}
+.muted{color:var(--muted,#888)}
+/* check-in */
+.daynav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.daynav .d{text-align:center;flex:1}
+.daynav .d small{display:block;color:var(--muted,#888);font-size:12px}
+.nav{width:34px;height:34px;border-radius:10px;background:var(--raised,#232326);border:1px solid var(--line,#2a2a2d);color:var(--text,#eee);cursor:pointer;font-size:15px}
+.nav:disabled{opacity:.3;cursor:default}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.face{background:var(--raised,#232326);border:1px solid var(--line,#2a2a2d);border-radius:14px;padding:12px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:var(--text-2,#bbb);font:inherit;font-size:12px;transition:transform .1s,border-color .15s,background .15s}
+.face span{font-size:28px;line-height:1;filter:grayscale(.6);opacity:.75;transition:all .15s}
+.face:hover span{filter:none;opacity:1}
+.face.on{border-color:var(--fc);background:color-mix(in srgb,var(--fc) 18%,var(--raised,#232326));color:var(--text,#fff);transform:translateY(-2px)}
+.face.on span{filter:none;opacity:1}
+.label{font-size:12px;color:var(--text-2,#bbb);margin:18px 0 8px;display:flex;justify-content:space-between}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--bg,#0f0f10);border:1px solid var(--line,#2a2a2d);border-radius:11px;padding:3px}
+.seg button{background:none;border:0;border-radius:8px;color:var(--text-2,#bbb);font:inherit;font-size:12px;padding:7px 0;cursor:pointer}
+.seg button.on{background:var(--raised-2,#2c2c30);color:var(--text,#fff)}
+.seg button .bar{display:block;margin:0 auto 3px;width:4px;border-radius:2px;background:var(--s2)}
+.sleep{display:flex;align-items:center;gap:10px}
+.sleep .val{font:600 20px/1 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
+.sleep input[type=range]{flex:1;accent-color:var(--s1)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:none;border:1px solid var(--line,#2a2a2d);color:var(--text-2,#bbb);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}
+.tag.on{background:color-mix(in srgb,var(--s1) 20%,transparent);border-color:color-mix(in srgb,var(--s1) 60%,transparent);color:var(--text,#fff)}
+.tag.add{border-style:dashed}
+.tagin{background:var(--bg,#0f0f10);border:1px solid var(--s1);color:var(--text,#fff);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;width:110px;outline:none}
+textarea{width:100%;min-height:70px;resize:vertical;background:var(--bg,#0f0f10);border:1px solid var(--line,#2a2a2d);color:var(--text,#eee);border-radius:11px;padding:10px 12px;font:inherit}
+textarea:focus{outline:none;border-color:var(--s1)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px}
+.link{background:none;border:0;color:var(--muted,#888);font:inherit;font-size:12px;cursor:pointer;padding:0}
+.link:hover{color:var(--text,#fff)}
+.saved{color:var(--muted,#888);transition:opacity .3s}
+/* insights */
+.bar-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chips{display:flex;gap:2px;background:var(--panel,#18181a);border:1px solid var(--line,#2a2a2d);border-radius:10px;padding:3px}
+.chips button{background:none;border:0;color:var(--text-2,#bbb);font:inherit;font-size:12px;padding:5px 11px;border-radius:7px;cursor:pointer}
+.chips button.on{background:var(--raised,#232326);color:var(--text,#fff)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:var(--panel,#18181a);border:1px solid var(--line,#2a2a2d);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font:600 22px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--text,#fff)}
+.tile span{font-size:11px;color:var(--muted,#888);text-transform:uppercase;letter-spacing:.07em}
+.tile small{display:block;font-size:12px;color:var(--text-2,#bbb);margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+svg text{fill:var(--muted,#888);font:11px -apple-system,system-ui,sans-serif}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2,#bbb);margin-top:10px;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend i.line{height:2px;width:14px;border-radius:1px;vertical-align:3px}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:2px;width:100%}
+.heat .c{aspect-ratio:1;border-radius:3px;background:var(--empty);cursor:pointer}
+.heat .c.out{visibility:hidden}
+.heat .c.today{outline:1.5px solid var(--text-2,#bbb);outline-offset:1px}
+.heat .c:hover{outline:1.5px solid var(--text,#fff);outline-offset:1px}
+.months{display:grid;grid-auto-flow:column;gap:2px;font-size:10px;color:var(--muted,#888);margin-bottom:4px;height:14px}
+.dist{display:flex;gap:2px;height:28px;border-radius:6px;overflow:hidden}
+.dist div{display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;min-width:0;cursor:default}
+.hbar{display:grid;grid-template-columns:96px 1fr 1fr 44px;align-items:center;gap:0;font-size:12px;height:26px}
+.hbar .n{color:var(--text-2,#bbb);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px}
+.hbar .l,.hbar .r{height:12px;display:flex}
+.hbar .l{justify-content:flex-end;border-right:1px solid var(--line,#2a2a2d)}
+.hbar .l i,.hbar .r i{display:block;height:100%}
+.hbar .l i{background:var(--m1);border-radius:4px 0 0 4px}
+.hbar .r i{background:var(--m4);border-radius:0 4px 4px 0}
+.hbar .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2,#bbb)}
+.cols{display:flex;align-items:flex-end;gap:8px;height:120px}
+.cols .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:11px;color:var(--muted,#888)}
+.cols .col i{display:block;width:100%;max-width:34px;background:var(--s1);border-radius:4px 4px 0 0;min-height:2px}
+.cols .col b{font-weight:500;color:var(--text-2,#bbb);font-variant-numeric:tabular-nums}
+.journal .e{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line,#2a2a2d);cursor:pointer}
+.journal .e:first-child{border-top:0}
+.journal .e:hover .txt{color:var(--text,#fff)}
+.journal .dot{width:10px;height:10px;border-radius:3px;margin-top:5px;flex:none}
+.journal .when{font-size:12px;color:var(--muted,#888);width:70px;flex:none}
+.journal .txt{color:var(--text-2,#ccc);font-size:13px}
+.empty{color:var(--muted,#888);font-size:13px;text-align:center;padding:14px 0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:var(--muted,#888);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line,#2a2a2d);position:sticky;top:0;background:var(--panel,#18181a)}
+td{padding:7px 8px;border-bottom:1px solid var(--line,#2a2a2d);color:var(--text-2,#ccc);vertical-align:top}
+tr:hover td{background:var(--raised,#232326);cursor:pointer}
+.tablewrap{max-height:420px;overflow:auto}
+#tip{position:fixed;pointer-events:none;background:var(--raised-2,#2c2c30);border:1px solid var(--line,#2a2a2d);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text,#fff);box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transition:opacity .1s;max-width:240px;z-index:10}
+#tip .k{color:var(--muted,#888)}
+.toast-note{font-size:12px;color:var(--muted,#888);text-align:center}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.face span{font-size:24px}.face{font-size:11px}.hbar{grid-template-columns:80px 1fr 1fr 40px}}
+</style></head>
+<body><div class="wrap">
+<section class="card" id="checkin"></section>
+<div class="bar-row"><h2>Insights</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="chips" id="range"><button data-r="7">7d</button><button data-r="30">30d</button><button data-r="90">90d</button><button data-r="365">1y</button></div>
+    <div class="chips" id="viewmode"><button data-v="charts">Charts</button><button data-v="table">Table</button></div>
+  </div></div>
+<div id="insights" style="display:flex;flex-direction:column;gap:14px"></div>
+</div>
+<div id="tip"></div>
+<script>
+const MOODS=[null,{e:"😣",l:"Awful"},{e:"😕",l:"Low"},{e:"😐",l:"Okay"},{e:"🙂",l:"Good"},{e:"😄",l:"Great"}];
+const ENERGY=[null,"Drained","Low","Steady","Good","Buzzing"];
+const DEF_TAGS=["Work","Clients","Deep work","Exercise","Outdoors","Family","Friends","Creative","Busy","Rest","Travel","Ill","Poor sleep","Late night"];
+const mem={};
+const D=window.duet?duet.data:{get:async k=>mem[k],set:async(k,v)=>{mem[k]=v},all:async()=>({...mem})};
+const toast=m=>{try{window.duet?duet.toast(m):0}catch(e){}};
+let entries={},tags=[...DEF_TAGS],sel=null,range=30,view="charts",addingTag=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=k=>{const[y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+const today=()=>key(new Date());
+const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
+const nice=(k,o={weekday:"long",day:"numeric",month:"long"})=>parse(k).toLocaleDateString(undefined,o);
+const short=k=>parse(k).toLocaleDateString(undefined,{day:"numeric",month:"short"});
+const mc=v=>`var(--m${v})`;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const f1=v=>v==null?"–":v.toFixed(1);
+sel=today();
+
+/* ---------- saving ---------- */
+let saveT,savedT;
+function cur(){return entries[sel]||{}}
+function patch(p,immediate){
+  const e={...cur(),...p,t:Date.now()};
+  entries={...entries,[sel]:e};
+  clearTimeout(saveT);
+  const go=async()=>{await D.set("entries",entries);flashSaved()};
+  immediate?go():saveT=setTimeout(go,450);
+}
+function flashSaved(){const s=document.querySelector(".saved");if(!s)return;s.textContent="Saved ✓";s.style.opacity=1;clearTimeout(savedT);savedT=setTimeout(()=>s.style.opacity=0,1400)}
+
+/* ---------- check-in card ---------- */
+function renderCheckin(){
+  const e=cur(),isToday=sel===today();
+  const sleep=e.sleep??null;
+  $("checkin").innerHTML=`
+  <div class="daynav">
+    <button class="nav" data-nav="-1" title="Previous day">‹</button>
+    <div class="d"><h2>${isToday?"How are you today?":nice(sel)}</h2><small>${isToday?nice(sel):(e.mood?"Editing a past day":"No entry for this day yet")}</small></div>
+    <button class="nav" data-nav="1" ${isToday?"disabled":""} title="Next day">›</button>
+  </div>
+  <div class="faces">${[1,2,3,4,5].map(v=>`<button class="face ${e.mood===v?"on":""}" style="--fc:${mc(v)}" data-mood="${v}"><span>${MOODS[v].e}</span>${MOODS[v].l}</button>`).join("")}</div>
+  <div class="label"><span>Energy</span><span class="muted">${e.energy?ENERGY[e.energy]:""}</span></div>
+  <div class="seg">${[1,2,3,4,5].map(v=>`<button class="${e.energy===v?"on":""}" data-energy="${v}"><i class="bar" style="height:${4+v*3}px"></i>${v}</button>`).join("")}</div>
+  <div class="label"><span>Sleep last night</span><span class="muted">${sleep==null?"Not logged":""}</span></div>
+  <div class="sleep"><input type="range" min="0" max="12" step="0.5" value="${sleep??7}" id="sleep"><div class="val" id="sleepv">${sleep==null?"–":sleep+"h"}</div></div>
+  <div class="label"><span>What’s been going on?</span></div>
+  <div class="tags">${tags.map(t=>`<button class="tag ${(e.tags||[]).includes(t)?"on":""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}
+    ${addingTag?`<input class="tagin" id="tagin" placeholder="New tag" maxlength="24">`:`<button class="tag add" data-addtag>+ Tag</button>`}</div>
+  <div class="label"><span>Note</span></div>
+  <textarea id="note" placeholder="A line about the day: wins, stresses, anything worth remembering.">${esc(e.note||"")}</textarea>
+  <div class="foot"><span class="saved" style="opacity:0"></span>
+    <span>${e.mood||e.note?`<button class="link" data-clear>Delete this entry</button>`:""}${!isToday?` · <button class="link" data-nav="today">Jump to today</button>`:""}</span></div>`;
+  if(addingTag)setTimeout(()=>$("tagin")?.focus(),0);
+}
+$("checkin").addEventListener("click",async ev=>{
+  const t=ev.target.closest("button");if(!t)return;
+  if(t.dataset.nav){sel=t.dataset.nav==="today"?today():shift(sel,+t.dataset.nav);if(sel>today())sel=today();addingTag=false;return renderCheckin()}
+  if(t.dataset.mood){const v=+t.dataset.mood;patch({mood:v},true);renderCheckin();renderInsights();
+    if(sel===today())toast(`Logged: ${MOODS[v].l} ${MOODS[v].e}`);return}
+  if(t.dataset.energy){const v=+t.dataset.energy;patch({energy:cur().energy===v?null:v},true);renderCheckin();renderInsights();return}
+  if(t.dataset.tag!=null){const tg=t.dataset.tag,list=cur().tags||[];patch({tags:list.includes(tg)?list.filter(x=>x!==tg):[...list,tg]},true);renderCheckin();renderInsights();return}
+  if(t.hasAttribute("data-addtag")){addingTag=true;return renderCheckin()}
+  if(t.hasAttribute("data-clear")){const n={...entries};delete n[sel];entries=n;await D.set("entries",entries);toast("Entry deleted");renderCheckin();renderInsights()}
+});
+$("checkin").addEventListener("input",ev=>{
+  if(ev.target.id==="note"){patch({note:ev.target.value});}
+  if(ev.target.id==="sleep"){const v=+ev.target.value;$("sleepv").textContent=v+"h";patch({sleep:v})}
+});
+$("checkin").addEventListener("change",ev=>{if(ev.target.id==="sleep")renderInsights();if(ev.target.id==="note")renderInsights()});
+$("checkin").addEventListener("keydown",async ev=>{
+  if(ev.target.id!=="tagin")return;
+  if(ev.key==="Escape"){addingTag=false;return renderCheckin()}
+  if(ev.key==="Enter"){const v=ev.target.value.trim();addingTag=false;
+    if(v&&!tags.some(t=>t.toLowerCase()===v.toLowerCase())){tags=[...tags,v];await D.set("tags",tags)}
+    if(v){const list=cur().tags||[];if(!list.includes(v))patch({tags:[...list,v]},true)}
+    renderCheckin();renderInsights()}
+});
+$("checkin").addEventListener("focusout",ev=>{if(ev.target.id==="tagin"&&addingTag){addingTag=false;setTimeout(renderCheckin,0)}});
+
+/* ---------- tooltip ---------- */
+const tip=$("tip");
+function showTip(html,x,y){tip.innerHTML=html;tip.style.opacity=1;const r=tip.getBoundingClientRect();
+  let left=x+14,top=y+14;if(left+r.width>innerWidth-8)left=x-r.width-14;if(top+r.height>innerHeight-8)top=y-r.height-14;
+  tip.style.left=Math.max(8,left)+"px";tip.style.top=Math.max(8,top)+"px"}
+const hideTip=()=>tip.style.opacity=0;
+function entryTip(k){const e=entries[k];
+  if(!e||!e.mood)return `<b>${nice(k,{weekday:"short",day:"numeric",month:"short"})}</b><br><span class="k">No check-in</span>`;
+  return `<b>${nice(k,{weekday:"short",day:"numeric",month:"short"})}</b><br>${MOODS[e.mood].e} ${MOODS[e.mood].l}
+  ${e.energy?`<br><span class="k">Energy</span> ${e.energy}/5`:""}${e.sleep!=null?`<br><span class="k">Sleep</span> ${e.sleep}h`:""}
+  ${e.tags?.length?`<br><span class="k">${esc(e.tags.join(", "))}</span>`:""}${e.note?`<br><i>${esc(e.note.slice(0,90))}${e.note.length>90?"…":""}</i>`:""}`}
+
+/* ---------- insights ---------- */
+function daysBack(n){const out=[];for(let i=n-1;i>=0;i--)out.push(shift(today(),-i));return out}
+function renderInsights(){
+  document.querySelectorAll("#range button").forEach(b=>b.classList.toggle("on",+b.dataset.r===range));
+  document.querySelectorAll("#viewmode button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  const days=daysBack(range),inR=days.map(k=>[k,entries[k]]).filter(([,e])=>e&&e.mood);
+  const box=$("insights");
+  if(view==="table")return renderTable(box,inR);
+  const moods=inR.map(([,e])=>e.mood);
+  const prevDays=daysBack(range*2).slice(0,range),prev=avg(prevDays.map(k=>entries[k]?.mood).filter(Boolean));
+  const a=avg(moods),delta=a!=null&&prev!=null?a-prev:null;
+  // streak
+  let streak=0,k=today();if(!entries[k]?.mood)k=shift(k,-1);while(entries[k]?.mood){streak++;k=shift(k,-1)}
+  const sl=inR.map(([,e])=>e.sleep).filter(v=>v!=null);
+  const wd=[0,1,2,3,4,5,6].map(i=>avg(inR.filter(([k])=>(parse(k).getDay()+6)%7===i).map(([,e])=>e.mood)));
+  const best=wd.reduce((b,v,i)=>v!=null&&(b<0||v>wd[b])?i:b,-1);
+  const WD=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  box.innerHTML=`
+  <div class="tiles">
+    <div class="tile"><span>Avg mood</span><b>${a==null?"–":MOODS[Math.round(a)].e+" "+f1(a)}</b><small>${delta==null?"Not enough history":(delta>=0?"▲ ":"▼ ")+Math.abs(delta).toFixed(1)+" vs previous "+range+"d"}</small></div>
+    <div class="tile"><span>Check-ins</span><b>${inR.length}<span style="font-size:13px;text-transform:none;letter-spacing:0"> / ${range}</span></b><small>${Math.round(inR.length/range*100)}% of days</small></div>
+    <div class="tile"><span>Streak</span><b>${streak}${streak>=3?" 🔥":""}</b><small>${streak===1?"day":"days"} in a row</small></div>
+    <div class="tile"><span>Avg sleep</span><b>${sl.length?f1(avg(sl))+"h":"–"}</b><small>${best>=0?"Best day: "+WD[best]:"Best day: –"}</small></div>
+  </div>
+  <section class="card"><h3>Mood &amp; energy <em>${range>30?"7-day average":"Daily"}</em></h3><div id="trend"></div>
+    <div class="legend"><span><i class="line" style="background:var(--s1)"></i>Mood</span><span><i class="line" style="background:var(--s2)"></i>Energy</span></div></section>
+  <section class="card"><h3>Last 12 months <em>${Object.values(entries).filter(e=>e.mood).length} check-ins all time</em></h3><div id="heat"></div>
+    <div class="legend">${[1,2,3,4,5].map(v=>`<span><i style="background:${mc(v)}"></i>${MOODS[v].l}</span>`).join("")}<span><i style="background:var(--empty);border:1px solid var(--line)"></i>No entry</span></div></section>
+  <div class="grid2">
+    <section class="card"><h3>Mood mix</h3>${distHTML(moods)}</section>
+    <section class="card"><h3>By weekday</h3>${colsHTML(wd.map((v,i)=>({l:WD[i],v})),5,v=>f1(v))}</section>
+  </div>
+  <section class="card"><h3>What moves your mood <em>vs your ${f1(a)} average</em></h3>${tagsHTML(inR,a)}</section>
+  <div class="grid2">
+    <section class="card"><h3>Sleep vs mood</h3>${sleepHTML(inR)}</section>
+    <section class="card"><h3>Recent notes</h3>${journalHTML()}</section>
+  </div>`;
+  drawTrend(days);drawHeat();
+}
+function distHTML(moods){
+  if(!moods.length)return `<div class="empty">No check-ins in this range.</div>`;
+  const c=[1,2,3,4,5].map(v=>moods.filter(m=>m===v).length);
+  return `<div class="dist">${c.map((n,i)=>n?`<div style="flex:${n};background:${mc(i+1)}" data-tip="${MOODS[i+1].l}: ${n} day${n>1?"s":""} (${Math.round(n/moods.length*100)}%)">${n/moods.length>.08?MOODS[i+1].e:""}</div>`:"").join("")}</div>
+  <div class="legend">${c.map((n,i)=>n?`<span>${MOODS[i+1].l} <b style="color:var(--text)">${Math.round(n/moods.length*100)}%</b></span>`:"").join("")}</div>`;
+}
+function colsHTML(items,max,fmt){
+  if(items.every(x=>x.v==null))return `<div class="empty">No check-ins in this range.</div>`;
+  return `<div class="cols">${items.map(x=>`<div class="col" data-tip="${x.l}: ${x.v==null?"no data":fmt(x.v)}"><b>${x.v==null?"":fmt(x.v)}</b><i style="height:${x.v==null?0:x.v/max*78}%"></i>${x.l}</div>`).join("")}</div>`;
+}
+function tagsHTML(inR,a){
+  const by={};inR.forEach(([,e])=>(e.tags||[]).forEach(t=>(by[t]=by[t]||[]).push(e.mood)));
+  const rows=Object.entries(by).filter(([,v])=>v.length>=2).map(([t,v])=>({t,n:v.length,d:avg(v)-a})).sort((x,y)=>y.d-x.d);
+  if(!rows.length)return `<div class="empty">Tag a few days to see what lifts or drags your mood (each tag needs at least 2 days).</div>`;
+  const m=Math.max(.5,...rows.map(r=>Math.abs(r.d)));
+  return rows.slice(0,10).map(r=>`<div class="hbar" data-tip="${esc(r.t)}: ${(r.d>=0?"+":"")+r.d.toFixed(2)} vs average · ${r.n} days"><span class="n">${esc(r.t)}</span>
+    <span class="l">${r.d<0?`<i style="width:${Math.abs(r.d)/m*100}%"></i>`:""}</span><span class="r">${r.d>0?`<i style="width:${r.d/m*100}%"></i>`:""}</span>
+    <span class="v">${(r.d>=0?"+":"")+r.d.toFixed(1)}</span></div>`).join("")+
+    `<div class="legend"><span><i style="background:var(--m1)"></i>Lower than usual</span><span><i style="background:var(--m4)"></i>Higher than usual</span></div>`;
+}
+function sleepHTML(inR){
+  const B=[["<6h",0,6],["6–7h",6,7],["7–8h",7,8],["8h+",8,99]];
+  const items=B.map(([l,lo,hi])=>{const v=inR.filter(([,e])=>e.sleep!=null&&e.sleep>=lo&&e.sleep<hi).map(([,e])=>e.mood);return{l,v:avg(v),n:v.length}});
+  if(items.every(x=>x.v==null))return `<div class="empty">Log your sleep to see how it affects your mood.</div>`;
+  return colsHTML(items.map(x=>({l:x.l,v:x.v})),5,v=>f1(v));
+}
+function journalHTML(){
+  const list=Object.entries(entries).filter(([,e])=>e.note&&e.note.trim()).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6);
+  if(!list.length)return `<div class="empty">Notes you write show up here.</div>`;
+  return `<div class="journal">${list.map(([k,e])=>`<div class="e" data-open="${k}"><i class="dot" style="background:${e.mood?mc(e.mood):"var(--empty)"}"></i><span class="when">${short(k)}</span><span class="txt">${esc(e.note.length>120?e.note.slice(0,120)+"…":e.note)}</span></div>`).join("")}</div>`;
+}
+function renderTable(box,inR){
+  if(!inR.length){box.innerHTML=`<section class="card"><div class="empty">No check-ins in this range.</div></section>`;return}
+  box.innerHTML=`<section class="card"><h3>Entries <em>${inR.length} days · click a row to edit · <button class="link" id="csv">Copy CSV</button></em></h3>
+  <div class="tablewrap"><table><thead><tr><th>Date</th><th>Mood</th><th>Energy</th><th>Sleep</th><th>Tags</th><th>Note</th></tr></thead><tbody>
+  ${inR.slice().reverse().map(([k,e])=>`<tr data-open="${k}"><td style="white-space:nowrap">${nice(k,{weekday:"short",day:"numeric",month:"short"})}</td><td style="white-space:nowrap">${MOODS[e.mood].e} ${MOODS[e.mood].l}</td><td>${e.energy??"–"}</td><td>${e.sleep!=null?e.sleep+"h":"–"}</td><td>${esc((e.tags||[]).join(", "))}</td><td>${esc(e.note||"")}</td></tr>`).join("")}
+  </tbody></table></div></section>`;
+}
+async function copyCSV(){
+  const rows=[["date","mood","mood_label","energy","sleep_hours","tags","note"]].concat(
+    Object.entries(entries).filter(([,e])=>e.mood).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,e])=>[k,e.mood,MOODS[e.mood].l,e.energy??"",e.sleep??"",(e.tags||[]).join("; "),(e.note||"").replace(/\n/g," ")]));
+  const csv=rows.map(r=>r.map(c=>/[",]/.test(String(c))?`"${String(c).replace(/"/g,'""')}"`:c).join(",")).join("\n");
+  try{await navigator.clipboard.writeText(csv)}catch(e){const t=document.createElement("textarea");t.value=csv;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(_){}t.remove()}
+  toast(`Copied ${rows.length-1} entries as CSV`);
+}
+
+/* trend line: one shared 1–5 axis, mood + energy, crosshair tooltip */
+function drawTrend(days){
+  const el=$("trend");if(!el)return;
+  const W=Math.max(280,el.clientWidth),H=190,L=30,R=10,T=10,B=24,iw=W-L-R,ih=H-T-B;
+  const smooth=range>30;
+  const val=(k,f)=>{if(!smooth)return entries[k]?.[f]??null;
+    const win=[];for(let i=0;i<7;i++){const v=entries[shift(k,-i)]?.[f];if(v!=null)win.push(v)}return win.length?avg(win):null};
+  const ser=f=>days.map(k=>val(k,f));
+  const sm=ser("mood"),se=ser("energy");
+  const x=i=>L+(days.length===1?iw/2:i/(days.length-1)*iw),y=v=>T+(5-v)/4*ih;
+  const path=s=>{let d="",pen=false;s.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1);pen=true});return d};
+  const dots=(s,c)=>range<=30?s.map((v,i)=>v==null?"":`<circle cx="${x(i)}" cy="${y(v)}" r="${range<=7?4:2.5}" fill="${c}" stroke="var(--panel,#18181a)" stroke-width="2"/>`).join(""):"";
+  const ticks=[];const step=Math.max(1,Math.round(days.length/6));for(let i=0;i<days.length;i+=step)ticks.push(i);
+  const has=sm.some(v=>v!=null)||se.some(v=>v!=null);
+  el.innerHTML=`<svg width="100%" viewBox="0 0 ${W} ${H}" style="display:block;overflow:visible">
+    ${[1,2,3,4,5].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line,#2a2a2d)" stroke-width="1" ${v===3?'stroke-dasharray="3 4"':""}/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join("")}
+    ${ticks.map(i=>`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${short(days[i])}</text>`).join("")}
+    <path d="${path(se)}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${path(sm)}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots(se,"var(--s2)")}${dots(sm,"var(--s1)")}
+    ${has?"":`<text x="${L+iw/2}" y="${T+ih/2}" text-anchor="middle">No check-ins in this range yet</text>`}
+    <line id="xh" y1="${T}" y2="${T+ih}" stroke="var(--text-2,#bbb)" stroke-width="1" opacity="0"/>
+    <rect id="hit" x="${L}" y="0" width="${iw}" height="${H}" fill="transparent"/></svg>`;
+  const svg=el.querySelector("svg"),xh=el.querySelector("#xh");
+  el.querySelector("#hit").onmousemove=ev=>{
+    const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;
+    const i=Math.max(0,Math.min(days.length-1,Math.round((px-L)/iw*(days.length-1))));
+    xh.setAttribute("x1",x(i));xh.setAttribute("x2",x(i));xh.setAttribute("opacity",.5);
+    const k=days[i];
+    showTip(smooth?`<b>Week to ${short(k)}</b><br><span class="k">Mood</span> ${f1(sm[i])}<br><span class="k">Energy</span> ${f1(se[i])}`:entryTip(k),ev.clientX,ev.clientY);
+  };
+  el.querySelector("#hit").onmouseleave=()=>{xh.setAttribute("opacity",0);hideTip()};
+  el.querySelector("#hit").onclick=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;
+    openDay(days[Math.max(0,Math.min(days.length-1,Math.round((px-L)/iw*(days.length-1))))])};
+}
+/* year in pixels: weeks as columns, Mon–Sun rows */
+function drawHeat(){
+  const el=$("heat");if(!el)return;
+  const end=parse(today()),start=new Date(end);start.setDate(start.getDate()-364);
+  start.setDate(start.getDate()-((start.getDay()+6)%7)); // back to Monday
+  const cells=[],months=[];let d=new Date(start),col=0,lastM=-1;
+  while(d<=end||((d.getDay()+6)%7)!==0){
+    const k=key(d),row=(d.getDay()+6)%7;
+    if(row===0){if(d.getMonth()!==lastM&&d<=end){months.push({col,l:d.toLocaleDateString(undefined,{month:"short"})});lastM=d.getMonth()}col++}
+    const e=entries[k],out=d>end;
+    cells.push(`<div class="c ${out?"out":""} ${k===today()?"today":""}" data-k="${k}" style="${e?.mood?`background:${mc(e.mood)}`:""}"></div>`);
+    d.setDate(d.getDate()+1);
+  }
+  el.innerHTML=`<div class="months" style="grid-template-columns:repeat(${col},1fr)">${months.map(m=>`<span style="grid-column:${m.col+1}/span 4">${m.l}</span>`).join("")}</div>
+  <div class="heat" style="grid-template-columns:repeat(${col},1fr)">${cells.join("")}</div>`;
+}
+function openDay(k){sel=k>today()?today():k;addingTag=false;renderCheckin();$("checkin").scrollIntoView({behavior:"smooth",block:"start"})}
+
+/* delegated hover/click for insights */
+$("insights").addEventListener("mouseover",ev=>{
+  const c=ev.target.closest(".heat .c");if(c&&!c.classList.contains("out"))return showTip(entryTip(c.dataset.k),ev.clientX,ev.clientY);
+  const t=ev.target.closest("[data-tip]");if(t)return showTip(esc(t.dataset.tip),ev.clientX,ev.clientY);
+});
+$("insights").addEventListener("mousemove",ev=>{if(tip.style.opacity==="1"&&(ev.target.closest(".heat .c")||ev.target.closest("[data-tip]"))){tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,ev.clientX+14)+"px";tip.style.top=Math.min(innerHeight-tip.offsetHeight-8,ev.clientY+14)+"px"}});
+$("insights").addEventListener("mouseout",ev=>{if(ev.target.closest(".heat .c,[data-tip]"))hideTip()});
+$("insights").addEventListener("click",ev=>{
+  if(ev.target.id==="csv")return copyCSV();
+  const c=ev.target.closest(".heat .c:not(.out),[data-open]");if(c)openDay(c.dataset.k||c.dataset.open);
+});
+$("range").onclick=e=>{const r=+e.target.dataset.r;if(r){range=r;D.set("prefs",{range,view});renderInsights()}};
+$("viewmode").onclick=e=>{const v=e.target.dataset.v;if(v){view=v;D.set("prefs",{range,view});renderInsights()}};
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==="charts")drawTrend(daysBack(range))},120)});
+
+function load(all){
+  if(!all)return;entries=all.entries&&typeof all.entries==="object"?all.entries:{};
+  tags=Array.isArray(all.tags)&&all.tags.length?all.tags:[...DEF_TAGS];
+  if(all.prefs){range=all.prefs.range||range;view=all.prefs.view||view}
+}
+(async()=>{
+  try{load(await D.all())}catch(e){}
+  renderCheckin();renderInsights();
+  if(window.duet&&duet.onChange)duet.onChange(all=>{
+    const typing=["note","tagin"].includes(document.activeElement?.id)||document.activeElement?.id==="sleep";
+    load(all);if(!typing)renderCheckin();renderInsights();
+  });
+  let last=today();setInterval(()=>{if(today()!==last){if(sel===last)sel=today();last=today();renderCheckin();renderInsights()}},60000);
+})();
+</script></body></html>
