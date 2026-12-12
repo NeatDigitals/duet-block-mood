@@ -1,6 +1,14 @@
 {
   "name": "Mood",
-  "icon": "🌤️",
+  "icon": "box",
   "description": "A daily mood check-in covering mood, energy, sleep, tags and a note. It turns them into trends, a year in pixels, weekday patterns and which tags lift or drag your mood.",
-  "duet": 1
+  "duet": 1,
+  "category": "health",
+  "subtitle": "A daily mood check-in covering mood, energy, sleep, tags…",
+  "screenshots": [
+    "screenshot-1.png",
+    "screenshot-2.png"
+  ],
+  "iconImage": "icon.png",
+  "cover": "cover.png"
 }

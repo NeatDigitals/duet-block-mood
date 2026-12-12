@@ -254,7 +254,7 @@ function colsHTML(items,max,fmt){
   return `<div class="cols">${items.map(x=>`<div class="col" data-tip="${x.l}: ${x.v==null?"no data":fmt(x.v)}"><b>${x.v==null?"":fmt(x.v)}</b><i style="height:${x.v==null?0:x.v/max*78}%"></i>${x.l}</div>`).join("")}</div>`;
 }
 function tagsHTML(inR,a){
-  const by={};inR.forEach(([,e])=>(e.tags||[]).forEach(t=>(by[t]=by[t]||[]).push(e.mood)));
+  const by=Object.create(null);inR.forEach(([,e])=>(e.tags||[]).forEach(t=>(by[t]=by[t]||[]).push(e.mood)));
   const rows=Object.entries(by).filter(([,v])=>v.length>=2).map(([t,v])=>({t,n:v.length,d:avg(v)-a})).sort((x,y)=>y.d-x.d);
   if(!rows.length)return `<div class="empty">Tag a few days to see what lifts or drags your mood (each tag needs at least 2 days).</div>`;
   const m=Math.max(.5,...rows.map(r=>Math.abs(r.d)));
@@ -281,10 +281,18 @@ function renderTable(box,inR){
   ${inR.slice().reverse().map(([k,e])=>`<tr data-open="${k}"><td style="white-space:nowrap">${nice(k,{weekday:"short",day:"numeric",month:"short"})}</td><td style="white-space:nowrap">${MOODS[e.mood].e} ${MOODS[e.mood].l}</td><td>${e.energy??"–"}</td><td>${e.sleep!=null?e.sleep+"h":"–"}</td><td>${esc((e.tags||[]).join(", "))}</td><td>${esc(e.note||"")}</td></tr>`).join("")}
   </tbody></table></div></section>`;
 }
+function csvCell(value){
+  let cell=String(value);
+  // CSV quoting alone does not prevent spreadsheet formula evaluation.
+  if(typeof value==="string" && (/^[\t\r\n]/.test(cell) || /^[=+\-@]/.test(cell.normalize("NFKC").replace(/^[\s\p{Cc}\p{Cf}]+/u,"")))){
+    cell="'"+cell;
+  }
+  return /[",;\r\n\t]/.test(cell)?'"'+cell.replace(/"/g,'""')+'"':cell;
+}
 async function copyCSV(){
   const rows=[["date","mood","mood_label","energy","sleep_hours","tags","note"]].concat(
-    Object.entries(entries).filter(([,e])=>e.mood).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,e])=>[k,e.mood,MOODS[e.mood].l,e.energy??"",e.sleep??"",(e.tags||[]).join("; "),(e.note||"").replace(/\n/g," ")]));
-  const csv=rows.map(r=>r.map(c=>/[",]/.test(String(c))?`"${String(c).replace(/"/g,'""')}"`:c).join(",")).join("\n");
+    Object.entries(entries).filter(([,e])=>e.mood).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,e])=>[k,e.mood,MOODS[e.mood].l,e.energy??"",e.sleep??"",(e.tags||[]).join("; "),(e.note||"").replace(/\r\n?|\n/g," ")]));
+  const csv=rows.map(r=>r.map(csvCell).join(",")).join("\n");
   try{await navigator.clipboard.writeText(csv)}catch(e){const t=document.createElement("textarea");t.value=csv;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(_){}t.remove()}
   toast(`Copied ${rows.length-1} entries as CSV`);
 }
@@ -357,10 +365,33 @@ $("range").onclick=e=>{const r=+e.target.dataset.r;if(r){range=r;D.set("prefs",{
 $("viewmode").onclick=e=>{const v=e.target.dataset.v;if(v){view=v;D.set("prefs",{range,view});renderInsights()}};
 let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==="charts")drawTrend(daysBack(range))},120)});
 
+const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+const textTags=value=>Array.isArray(value)?value.filter(tag=>typeof tag==="string"):[];
+const isRating=value=>Number.isInteger(value)&&value>=1&&value<=5;
+
 function load(all){
-  if(!all)return;entries=all.entries&&typeof all.entries==="object"?all.entries:{};
-  tags=Array.isArray(all.tags)&&all.tags.length?all.tags:[...DEF_TAGS];
-  if(all.prefs){range=all.prefs.range||range;view=all.prefs.view||view}
+  if(!isRecord(all))return;
+  // Validate stored values before they reach HTML, styles, charts or export.
+  entries={};
+  if(isRecord(all.entries)){
+    for(const [date,entry] of Object.entries(all.entries)){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||key(parse(date))!==date||!isRecord(entry))continue;
+      const clean={};
+      if(isRating(entry.mood))clean.mood=entry.mood;
+      if(isRating(entry.energy)||entry.energy===null)clean.energy=entry.energy;
+      if(Number.isFinite(entry.sleep)&&entry.sleep>=0&&entry.sleep<=12)clean.sleep=entry.sleep;
+      if(Array.isArray(entry.tags))clean.tags=textTags(entry.tags);
+      if(typeof entry.note==="string")clean.note=entry.note;
+      if(Number.isFinite(entry.t))clean.t=entry.t;
+      entries[date]=clean;
+    }
+  }
+  const savedTags=textTags(all.tags);
+  tags=savedTags.length?savedTags:[...DEF_TAGS];
+  if(isRecord(all.prefs)){
+    if([7,30,90,365].includes(all.prefs.range))range=all.prefs.range;
+    if(["charts","table"].includes(all.prefs.view))view=all.prefs.view;
+  }
 }
 (async()=>{
   try{load(await D.all())}catch(e){}
